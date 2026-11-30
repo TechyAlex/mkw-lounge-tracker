@@ -35,6 +35,8 @@ export class StatsSession extends EventTarget {
 	manual = new Set();
 	/** @type {Map<number, string[]>} race timestamp => recognised tracks, best first */
 	guesses = new Map();
+	/** @type {Map<number, import('./recognizer.js').Frame>} race timestamp => its results screen, read by recognition */
+	frames = new Map();
 	/** @type {string|null} Lounge name of the user, chosen from the roster */
 	selfName = null;
 	/** @type {SendResult|null} */
@@ -160,8 +162,10 @@ export class StatsSession extends EventTarget {
 	 * Build the export payload (shared contract §4.2, schemaVersion 1).
 	 * @param {TrackList} tracks
 	 * @param {number|null} loungePlayerId
+	 * @param {{frames?: boolean}} [opts] frames: include the results screens of races whose track you
+	 *   set, so the server learns them for recognition (left out of downloaded files)
 	 */
-	buildPayload(tracks, loungePlayerId) {
+	buildPayload(tracks, loungePlayerId, { frames = false } = {}) {
 		const mogi = this.mogi;
 		const roster = [...mogi.roster];
 		const nameById = new Map(roster.map(p => [p.id, p.name]));
@@ -219,11 +223,19 @@ export class StatsSession extends EventTarget {
 					capturedAt: new Date(race.timestamp).toISOString(),
 					edited: race.edited,
 					startPosition: this.startOf(i + 1, this.selfPlayer?.id).start,
+					...(frames ? { frame: this.#frameOf(race, abbr) } : {}),
 				};
 			}),
 			finalScores: roster.map(p => ({ loungeName: p.name, score: scores.get(p.id) ?? 0 })),
 			notes: null,
 		};
+	}
+
+	/** A race's frame for the server: only when you set its track (and it isn't unknown). @param {Race} race @param {string} abbr */
+	#frameOf(race, abbr) {
+		const f = this.frames.get(race.timestamp);
+		if (!f || abbr === UNKNOWN_ABBR || !this.manual.has(race.timestamp)) return null;
+		return { ...f, guesses: this.guessesOf(race).map(g => splitLabel(g).abbr) };
 	}
 
 	/** `mogi-<YYYYMMDD-HHmm>-<sessionId first 8>.json` */

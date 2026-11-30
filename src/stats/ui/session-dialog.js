@@ -5,6 +5,7 @@
 
 import { fmt } from '../../i18n/i18n.js';
 import { describeStatus, getSessionStatus, postSession } from '../api.js';
+import { readMissingFrames } from '../auto-tracks.js';
 import { enqueue, flushOutbox, removeFromOutbox } from '../outbox.js';
 import { downloadJson } from '../session.js';
 import { statsSettings } from '../settings.js';
@@ -21,7 +22,8 @@ import { openStatsSettings } from './settings-dialog.js';
  * @returns {Promise<SendResult>}
  */
 export async function sendSession(session, tracks) {
-	const payload = session.buildPayload(tracks, statsSettings.selfPlayerId);
+	await readMissingFrames(session);
+	const payload = session.buildPayload(tracks, statsSettings.selfPlayerId, { frames: true });
 	const res = await postSession(payload);
 	session.lastResult = res;
 	if (res.kind === 'pending' || res.kind === 'linked') {

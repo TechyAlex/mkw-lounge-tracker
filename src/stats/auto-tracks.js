@@ -10,7 +10,7 @@
  */
 
 import { loadExamples } from './examples.js';
-import { fingerprintFrame, loadModel, makeScorer, suggestForMogi } from './recognizer.js';
+import { loadModel, makeScorer, readFrame, suggestForMogi } from './recognizer.js';
 import { splitLabel, UNKNOWN_ABBR } from './tracks.js';
 
 export const RECOGNIZER_STATUS_EVENT = 'status';
@@ -80,7 +80,10 @@ export class TrackRecognizer extends EventTarget {
 			// One at a time: the image model is the slow part and shares the GPU with the video.
 			this.#queue = this.#queue.then(async () => {
 				try {
-					this.#scores.set(ts, race.snapshotUrl ? scorer(await fingerprintFrame(race.snapshotUrl)) : null);
+					if (!race.snapshotUrl) { this.#scores.set(ts, null); return; }
+					const { fp, frame } = await readFrame(race.snapshotUrl);
+					this.session.frames.set(ts, frame); // sent with the session if you set this race's track
+					this.#scores.set(ts, scorer(fp));
 				} catch (e) {
 					console.warn('[tracks] could not read race frame', e);
 					this.#scores.set(ts, null);
@@ -121,4 +124,18 @@ export class TrackRecognizer extends EventTarget {
 
 	/** Is this race's frame still being read? @param {number} ts */
 	isWorking(ts) { return this.#working.has(ts); }
+}
+
+/**
+ * Before sending: read the frames of races you set that recognition hasn't read yet (it was
+ * off or still loading), so they can become labelled examples too. Failures are skipped.
+ * @param {StatsSession} session
+ */
+export async function readMissingFrames(session) {
+	for (const race of session.races) {
+		const ts = race.timestamp;
+		if (!session.manual.has(ts) || session.frames.has(ts) || !race.snapshotUrl) continue;
+		try { session.frames.set(ts, (await readFrame(race.snapshotUrl)).frame); }
+		catch (e) { console.warn('[tracks] could not read race frame', e); }
+	}
 }

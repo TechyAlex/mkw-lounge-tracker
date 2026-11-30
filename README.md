@@ -109,7 +109,7 @@ The mogi is then sent to the server ("Sent ✓ — waiting for the Lounge table"
 * Each captured race's track is recognised from its results screen, using the server's labelled races (`GET /api/import/track-examples`, cached in this browser) and an image model loaded once from jsdelivr (~14 MB). All races of the mogi are ranked together, so a track rarely gets picked twice.
 * The best guess is used as the label: nothing to do if it's right. Click guess **2** or **3** to swap, or type any abbreviation in **Other…** and press Enter. Tracks you set are never overwritten. The same guesses appear in the 📊 Stats labeler (**Alt+1/2/3**); if every race already has a track, it goes straight to the summary.
 * **Next track**: where you finished the last race is where you start the next one. The panel shows the server's *Pick a track for your start position* ranking for that place (`GET /api/stats/start-positions`): the best tracks to pick, and the ones to avoid. Tracks already played this mogi are marked.
-* Only fingerprints are computed in the browser; screenshots still never leave it.
+* Races whose track you set yourself (typed, or picked from the guesses) teach the server: when the session is sent, each of those races carries its fingerprints and a small 256×144 thumbnail of the results screen, saved as a labelled example. That's how new tracks get recognised. Races left on the recognised guess, and downloaded JSON files, carry none.
 
 **Export format notes** (`schemaVersion: 1`):
 

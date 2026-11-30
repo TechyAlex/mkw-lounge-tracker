@@ -104,9 +104,30 @@ export async function thumbnailOf(url) {
 	return c.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
 }
 
-/** Fingerprints of a captured frame. @param {string} url */
-export async function fingerprintFrame(url) {
-	return fingerprints(await thumbnailOf(url));
+/** @param {Uint8Array} bytes */
+const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+
+/**
+ * @typedef {{palette: string, embedding: string|null, thumb: string}} Frame
+ * A race's results screen as the stats server stores it for a labelled example (base64).
+ */
+
+/**
+ * Fingerprints of a captured frame, and the frame as a labelled example for the server.
+ * @param {string} url
+ * @returns {Promise<{fp: Fingerprints, frame: Frame}>}
+ */
+export async function readFrame(url) {
+	const thumb = await thumbnailOf(url);
+	const fp = await fingerprints(thumb);
+	return {
+		fp,
+		frame: {
+			palette: b64(fp.palette),
+			embedding: fp.embedding ? b64(new Uint8Array(fp.embedding.buffer)) : null,
+			thumb: b64(new Uint8Array(await thumb.arrayBuffer())),
+		},
+	};
 }
 
 // ---- nearest labelled backgrounds (palette + image model) ----
